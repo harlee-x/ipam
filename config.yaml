@@ -1,0 +1,20 @@
+database:
+  host: 192.168.1.100
+  port: 15432
+  user: postgres
+  password: postgres
+  name: ipam
+
+server:
+  port: 8089
+  debug: false
+  concurrency: 20 # IP扫描并发数
+  token_expire: 1440 # token过期时间
+
+keycloak:
+  enabled: true
+  base_url: https://xxx.xxx.xxx/   # keycloak url
+  realm: xxx
+  client_id: xxx
+  client_secret: xxxx
+  redirect_uri: http://xxxx/callback  # web url

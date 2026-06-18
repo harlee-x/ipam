@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPAM - IP地址管理系统</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 512'><path fill='%233498db' d='M256 64H384v64H256V64zM240 0c-26.5 0-48 21.5-48 48v96c0 26.5 21.5 48 48 48h48v64H224c-26.5 0-48 21.5-48 48v80c0 26.5 21.5 48 48 48h192c26.5 0 48-21.5 48-48v-80c0-26.5-21.5-48-48-48h-64V192h48c26.5 0 48-21.5 48-48V48c0-26.5-21.5-48-48-48H240zM96 448H64c-35.3 0-64 28.7-64 64v0c0 35.3 28.7 64 64 64h32c17.7 0 32-14.3 32-32V480c0-17.7-14.3-32-32-32zm480 32h32c17.7 0 32 14.3 32 32v32c0 17.7-14.3 32-32 32h-32c-35.3 0-64-28.7-64-64v0c0-35.3 28.7-64 64-64z'/></svg>">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-network-wired"></i>
+                    <span>IPAM</span>
+                </div>
+                <p class="tagline">IP地址管理系统</p>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="#subnets" class="nav-item active" data-page="subnets">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>子网管理</span>
+                </a>
+                <a href="#ips" class="nav-item" data-page="ips">
+                    <i class="fas fa-server"></i>
+                    <span>IP地址</span>
+                </a>
+                <a href="#requests" class="nav-item" data-page="requests">
+                    <i class="fas fa-clipboard-list"></i>
+                    <span>申请管理</span>
+                </a>
+                <a href="#audit" class="nav-item" id="auditNavItem" data-page="audit" style="display: none;">
+                    <i class="fas fa-history"></i>
+                    <span>审计日志</span>
+                </a>
+                <a href="#users" class="nav-item" id="usersNavItem" data-page="users" style="display: none;">
+                    <i class="fas fa-users"></i>
+                    <span>用户管理</span>
+                </a>
+                <a href="#roles" class="nav-item" id="rolesNavItem" data-page="roles" style="display: none;">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>角色管理</span>
+                </a>
+                <a href="#api-keys" class="nav-item" id="apiKeysNavItem" data-page="api-keys" style="display: none;">
+                    <i class="fas fa-key"></i>
+                    <span>API密钥</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span>系统运行中</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航栏 -->
+            <header class="top-header">
+                <div class="header-right">
+                    <div class="user-dropdown">
+                        <div class="user-info" onclick="toggleUserDropdown()">
+                            <i class="fas fa-user-circle"></i>
+                            <span id="currentUsername">加载中...</span>
+                            <i class="fas fa-chevron-down dropdown-arrow"></i>
+                        </div>
+                        <div class="dropdown-menu" id="userDropdown">
+                            <button class="dropdown-item" onclick="logout()">
+                                <i class="fas fa-sign-out-alt"></i> 退出
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            <!-- 子网管理页面 -->
+            <section id="subnets" class="page active">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-project-diagram"></i> 子网管理</h2>
+                        <p class="page-description">管理和配置网络子网</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showCreateSubnetModal()">
+                        <i class="fas fa-plus"></i> 添加子网
+                    </button>
+                </div>
+                
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>子网列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadSubnets()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="subnetsTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>CIDR</th>
+                                    <th>名称</th>
+                                    <th>描述</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- IP地址管理页面 -->
+            <section id="ips" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-server"></i> IP地址管理</h2>
+                        <p class="page-description">查看和管理IP地址分配</p>
+                    </div>
+                    <div class="header-actions">
+                        <select id="subnetSelect" onchange="loadIPs()" class="form-select">
+                            <option value="">选择子网</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="showCreateRequestModal()">
+                            <i class="fas fa-plus"></i> 申请IP
+                        </button>
+                        <button class="btn btn-secondary" onclick="scanSubnet()">
+                            <i class="fas fa-search"></i> 扫描占用
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <div class="filter-group">
+                        <label><i class="fas fa-filter"></i> 状态筛选:</label>
+                        <select id="statusFilter" onchange="filterIPs()" class="form-select">
+                            <option value="">全部状态</option>
+                            <option value="available">可用</option>
+                            <option value="allocated">已分配</option>
+                            <option value="used">已使用</option>
+                            <option value="occupied">已占用</option>
+                            <option value="manual_locked">手动锁定</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="fas fa-search"></i> IP地址:</label>
+                        <input type="text" id="ipFilter" placeholder="输入IP地址" oninput="filterIPs()" class="form-input">
+                    </div>
+                    <div class="filter-group">
+                        <label><i class="fas fa-sort"></i> 排序:</label>
+                        <select id="sortBy" onchange="filterIPs()" class="form-select">
+                            <option value="ip_asc">IP地址升序</option>
+                            <option value="ip_desc">IP地址降序</option>
+                            <option value="status_asc">状态升序</option>
+                            <option value="status_desc">状态降序</option>
+                            <option value="created_asc">创建时间升序</option>
+                            <option value="created_desc">创建时间降序</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>IP地址列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadIPs()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="ipsTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>IP地址</th>
+                                    <th>状态</th>
+                                    <th>申请ID</th>
+                                    <th>最后扫描</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 申请管理页面 -->
+            <section id="requests" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-clipboard-list"></i> 申请管理</h2>
+                        <p class="page-description">审批和管理IP地址申请</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showCreateRequestModal()">
+                        <i class="fas fa-plus"></i> 新建申请
+                    </button>
+                </div>
+                
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>申请列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadRequests()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="requestsTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>申请人</th>
+                                    <th>IP地址</th>
+                                    <th>使用说明</th>
+                                    <th>状态</th>
+                                    <th>审批人</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 审计日志页面 -->
+            <section id="audit" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-history"></i> 审计日志</h2>
+                        <p class="page-description">查看系统操作记录</p>
+                    </div>
+                </div>
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>操作记录</h3>
+                        <button class="btn-icon" onclick="loadAuditLogs()" title="刷新">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="auditTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>用户名</th>
+                                    <th>操作</th>
+                                    <th>资源</th>
+                                    <th>资源名称</th>
+                                    <th>IP地址</th>
+                                    <th>详情</th>
+                                    <th>时间</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-container">
+                        <div class="pagination-info">
+                            共 <span id="auditTotal">0</span> 条记录，第 <span id="auditCurrentPage">1</span> / <span id="auditTotalPages">1</span> 页
+                        </div>
+                        <div class="pagination-controls">
+                            <select id="auditPageSize" onchange="changeAuditPageSize()" class="form-select">
+                                <option value="10" selected>10条/页</option>
+                                <option value="20">20条/页</option>
+                                <option value="50">50条/页</option>
+                                <option value="100">100条/页</option>
+                            </select>
+                            <button class="btn btn-sm btn-secondary" onclick="prevAuditPage()" id="auditPrevBtn" disabled>上一页</button>
+                            <button class="btn btn-sm btn-secondary" onclick="nextAuditPage()" id="auditNextBtn">下一页</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 用户管理页面 -->
+            <section id="users" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-users"></i> 用户管理</h2>
+                        <p class="page-description">管理系统用户和权限</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showCreateUserModal()">
+                        <i class="fas fa-plus"></i> 添加用户
+                    </button>
+                </div>
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>用户列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadUsers()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="usersTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>用户名</th>
+                                    <th>显示名称</th>
+                                    <th>邮箱</th>
+                                    <th>角色</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 角色管理页面 -->
+            <section id="roles" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-shield-alt"></i> 角色管理</h2>
+                        <p class="page-description">管理系统角色和权限</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showCreateRoleModal()">
+                        <i class="fas fa-plus"></i> 添加角色
+                    </button>
+                </div>
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>角色列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadRoles()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="rolesTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>角色名称</th>
+                                    <th>描述</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- API密钥管理页面 -->
+            <section id="api-keys" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2><i class="fas fa-key"></i> API密钥</h2>
+                        <p class="page-description">管理API密钥用于外部系统对接</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showCreateAPIKeyModal()">
+                        <i class="fas fa-plus"></i> 创建密钥
+                    </button>
+                </div>
+                <div class="content-card">
+                    <div class="card-header">
+                        <h3>密钥列表</h3>
+                        <div class="card-actions">
+                            <button class="btn-icon" onclick="loadAPIKeys()" title="刷新">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="apiKeysTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>名称</th>
+                                    <th>角色</th>
+                                    <th>Access Key</th>
+                                    <th>Secret Key</th>
+                                    <th>状态</th>
+                                    <th>过期时间</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    </div>
+
+    <!-- 添加子网模态框 -->
+    <div id="createSubnetModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-plus-circle"></i> 添加子网</h3>
+                <span class="close" onclick="closeModal('createSubnetModal')">&times;</span>
+            </div>
+            <form id="createSubnetForm">
+                <div class="form-group">
+                    <label><i class="fas fa-network-wired"></i> CIDR</label>
+                    <input type="text" name="cidr" placeholder="192.168.1.0/24" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 名称</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> 描述</label>
+                    <textarea name="description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-ban"></i> 排除IP地址</label>
+                    <input type="text" name="excluded_ips" placeholder="192.168.1.1,192.168.1.2 或 192.168.1.1-192.168.1.10">
+                    <small style="color: #718096; font-size: 12px;">支持单个IP或范围，用逗号分隔</small>
+                </div>
+                <div class="form-group checkbox-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="enabled">
+                        <span>启用子网</span>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createSubnetModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">提交</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 申请IP模态框 -->
+    <div id="createRequestModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-file-alt"></i> 申请IP地址</h3>
+                <span class="close" onclick="closeModal('createRequestModal')">&times;</span>
+            </div>
+            <form id="createRequestForm">
+                <div class="form-group">
+                    <label><i class="fas fa-project-diagram"></i> 选择子网</label>
+                    <select id="requestSubnetSelect" name="subnet_id" onchange="loadAvailableIPsForRequest()" required>
+                        <option value="">选择子网</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-server"></i> 选择IP地址</label>
+                    <select id="requestIPSelect" name="ip_address" required>
+                        <option value="">请先选择子网</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> 使用说明</label>
+                    <textarea name="description" required></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createRequestModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">提交申请</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- IP详情模态框 -->
+    <div id="ipDetailModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-info-circle"></i> IP地址详情</h3>
+                <span class="close" onclick="closeModal('ipDetailModal')">&times;</span>
+            </div>
+            <div id="ipDetailContent">
+                <!-- IP详情内容将动态加载 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 审批模态框 -->
+    <div id="reviewModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-check-circle"></i> 审批申请</h3>
+                <span class="close" onclick="closeModal('reviewModal')">&times;</span>
+            </div>
+            <form id="reviewForm">
+                <input type="hidden" name="request_id" id="reviewRequestId">
+                <input type="hidden" name="action" id="reviewAction">
+                <div class="form-group">
+                    <label><i class="fas fa-comment"></i> 审批意见</label>
+                    <textarea name="comment"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('reviewModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">提交</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 创建用户模态框 -->
+    <div id="createUserModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-user-plus"></i> 添加用户</h3>
+                <span class="close" onclick="closeModal('createUserModal')">&times;</span>
+            </div>
+            <form id="createUserForm">
+                <div class="form-group">
+                    <label><i class="fas fa-user"></i> *用户名</label>
+                    <input type="text" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-key"></i> *密码</label>
+                    <input type="password" name="password" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-envelope"></i> 邮箱</label>
+                    <input type="email" name="email">
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-id-card"></i> 显示名称</label>
+                    <input type="text" name="preferred_name">
+                </div>
+                
+                <div class="form-group">
+                    <label><i class="fas fa-shield-alt"></i> *角色</label>
+                    <select name="role" required id="createUserRoles">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createUserModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">创建</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 修改角色模态框 -->
+    <div id="editRoleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-user-edit"></i> 修改用户角色</h3>
+                <span class="close" onclick="closeModal('editRoleModal')">&times;</span>
+            </div>
+            <form id="editRoleForm">
+                <input type="hidden" name="user_id" id="editUserId">
+                <div class="form-group">
+                    <label><i class="fas fa-shield-alt"></i> 角色</label>
+                    <select name="role" required id="editUserRoles">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('editRoleModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 创建角色模态框 -->
+    <div id="createRoleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-shield-alt"></i> 添加角色</h3>
+                <span class="close" onclick="closeModal('createRoleModal')">&times;</span>
+            </div>
+            <form id="createRoleForm">
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 角色名称</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> 描述</label>
+                    <textarea name="description"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createRoleModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">创建</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑角色模态框 -->
+    <div id="editRoleInfoModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-edit"></i> 编辑角色</h3>
+                <span class="close" onclick="closeModal('editRoleInfoModal')">&times;</span>
+            </div>
+            <form id="editRoleInfoForm">
+                <input type="hidden" name="role_id" id="editRoleId">
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 角色名称</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> 描述</label>
+                    <textarea name="description"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('editRoleInfoModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 角色权限管理模态框 -->
+    <div id="rolePermissionsModal" class="modal role-permissions-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-shield-alt"></i> 角色权限管理</h3>
+                <span class="close" onclick="closeModal('rolePermissionsModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rolePermissionsRoleId">
+                <h4 id="rolePermissionsRoleName"></h4>
+                <div class="permissions-tree">
+                    <div id="permissionsContainer"></div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('rolePermissionsModal')">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveRolePermissions()">保存权限</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建API密钥模态框 -->
+    <div id="createAPIKeyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-key"></i> 创建API密钥</h3>
+                <span class="close" onclick="closeModal('createAPIKeyModal')">&times;</span>
+            </div>
+            <form id="createAPIKeyForm">
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 名称</label>
+                    <input type="text" name="name" required placeholder="密钥名称">
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-user-shield"></i> 绑定角色</label>
+                    <select name="role_id" id="apiKeyRoleSelect" required>
+                        <option value="">请选择角色</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-calendar"></i> 有效期（天）</label>
+                    <input type="number" name="expires_in_days" placeholder="留空表示永久有效">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('createAPIKeyModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">创建</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑API密钥模态框 -->
+    <div id="editAPIKeyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-edit"></i> 编辑API密钥</h3>
+                <span class="close" onclick="closeModal('editAPIKeyModal')">&times;</span>
+            </div>
+            <form id="editAPIKeyForm">
+                <input type="hidden" id="editKeyId">
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 名称</label>
+                    <input type="text" name="name" id="editKeyName" required placeholder="密钥名称" readonly style="background-color: #f8fafc; cursor: not-allowed;">
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-user-shield"></i> 绑定角色</label>
+                    <select name="role_name" id="editKeyRoleSelect" required>
+                        <option value="">请选择角色</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-power-off"></i> 状态</label>
+                    <select name="is_active" id="editKeyIsActive" required>
+                        <option value="true">启用</option>
+                        <option value="false">禁用</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-calendar"></i> 有效期（天）</label>
+                    <input type="number" name="expires_in_days" id="editKeyExpires" placeholder="留空表示永久有效">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('editAPIKeyModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 显示API密钥模态框 -->
+    <div id="showKeyModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-check-circle" style="color: #28a745;"></i> API密钥创建成功</h3>
+                <span class="close" onclick="closeModal('showKeyModal')">&times;</span>
+            </div>
+            <p style="color: #dc3545; font-weight: bold; margin-bottom: 15px; margin-left: 10px;">
+                ⚠️ 请妥善保存 Secret Key，它只会显示一次！
+            </p>
+            
+            <div class="form-group" style="margin-bottom: 20px; padding: 0 10px;">
+                <label style="display: block; margin-bottom: 8px; font-weight: bold; color: #4a5568; font-size: 14px;">Access Key:</label>
+                <div style="display: flex; gap: 12px; align-items: stretch; width: 100%;">
+                    <input type="text" id="resultAccessKey" readonly 
+                        style="flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box; font-size: 14px; background-color: #f8fafc;">
+                    <button type="button" class="btn btn-primary" onclick="copyToClipboard('resultAccessKey')"
+                            style="padding: 0 16px; white-space: nowrap; cursor: pointer; border-radius: 6px; font-size: 14px; display: flex; align-items: center; justify-content: center;">复制</button>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 20px; padding: 0 10px;">
+                <label style="display: block; margin-bottom: 8px; font-weight: bold; color: #4a5568; font-size: 14px;">Secret Key:</label>
+                <div style="display: flex; gap: 12px; align-items: stretch; width: 100%;">
+                    <input type="text" id="resultSecretKey" readonly 
+                        style="flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 6px; box-sizing: border-box; font-size: 14px; font-family: monospace; background-color: #f8fafc;">
+                    <button type="button" class="btn btn-primary" onclick="copyToClipboard('resultSecretKey')"
+                            style="padding: 0 16px; white-space: nowrap; cursor: pointer; border-radius: 6px; font-size: 14px; display: flex; align-items: center; justify-content: center;">复制</button>
+                </div>            </div>
+            
+            <div class="form-actions" style="margin-top: 10px; margin-bottom: 10px; margin-right: 10px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('showKeyModal')">我已保存，关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
+

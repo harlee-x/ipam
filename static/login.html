@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPAM - 登录</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 512'><path fill='%233498db' d='M256 64H384v64H256V64zM240 0c-26.5 0-48 21.5-48 48v96c0 26.5 21.5 48 48 48h48v64H224c-26.5 0-48 21.5-48 48v80c0 26.5 21.5 48 48 48h192c26.5 0 48-21.5 48-48v-80c0-26.5-21.5-48-48-48h-64V192h48c26.5 0 48-21.5 48-48V48c0-26.5-21.5-48-48-48H240zM96 448H64c-35.3 0-64 28.7-64 64v0c0 35.3 28.7 64 64 64h32c17.7 0 32-14.3 32-32V480c0-17.7-14.3-32-32-32zm480 32h32c17.7 0 32 14.3 32 32v32c0 17.7-14.3 32-32 32h-32c-35.3 0-64-28.7-64-64v0c0-35.3 28.7-64 64-64z'/></svg>">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="static/fontawesome/css/all.min.css">
+    <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"> -->
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 400px;
+        }
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .login-header h1 {
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+        .login-header p {
+            color: #718096;
+        }
+        .login-form .form-group {
+            margin-bottom: 20px;
+        }
+        .login-form label {
+            display: block;
+            margin-bottom: 8px;
+            color: #4a5568;
+            font-weight: 500;
+        }
+        .login-form input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .login-form input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .login-form button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .login-form button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .keycloak-login {
+            padding-top: 20px;
+            text-align: center;
+        }
+        /* 分割线样式 */
+        .divider {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            color: #718096;
+            font-size: 14px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .divider span {
+            padding: 0 16px;
+            white-space: nowrap;
+        }
+
+        .keycloak-login button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #e9bdee 0%, #57aef5 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .keycloak-login button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 87, 108, 0.4);
+        }
+
+        .keycloak-login button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 6px rgba(245, 87, 108, 0.2);
+        }
+        .error-message {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-header">
+            <h1><i class="fas fa-network-wired"></i> IPAM</h1>
+            <p>IP地址管理系统</p>
+        </div>
+        
+        <div class="error-message" id="errorMessage"></div>
+        
+        <form class="login-form" id="loginForm">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" name="username" required>
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit">登录</button>
+        </form>
+        
+        <div class="keycloak-login">
+            <div class="divider">
+                <span>第三方登录</span>
+            </div>
+            <button type="button" onclick="keycloakLogin()">
+                <i class="fas fa-key"></i> Keycloak 登录
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const data = {
+                username: formData.get('username'),
+                password: formData.get('password')
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    localStorage.setItem('token', result.token);
+                    localStorage.setItem('user', JSON.stringify(result.user));
+                    window.location.href = '/app';
+                } else {
+                    const error = await response.json();
+                    showError(error.error || '登录失败');
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                showError('登录失败，请稍后重试');
+            }
+        });
+
+        async function keycloakLogin() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/keycloak/login`);
+                const data = await response.json();
+                if (data.auth_url) {
+                    window.location.href = data.auth_url;
+                } else {
+                    alert('Keycloak 未启用');
+                }
+            } catch (error) {
+                console.error('Keycloak login error:', error);
+                alert('Keycloak 登录失败');
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Check if already logged in
+        if (localStorage.getItem('token')) {
+            window.location.href = '/app';
+        }
+    </script>
+</body>
+</html>
