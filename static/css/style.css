@@ -576,7 +576,7 @@ table tbody tr:hover {
 }
 
 .modal-content form {
-    padding: 30px;
+    padding: 32px;
 }
 
 .form-group {
@@ -647,6 +647,27 @@ table tbody tr:hover {
     gap: 10px;
     justify-content: flex-end;
     margin-top: 25px;
+}
+
+.help-text {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #fff3cd;
+    border: 1px solid #ffeeba;
+    border-radius: 10px;
+    color: #856404;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+.help-text i {
+    color: #f59e0b;
+    font-size: 16px;
+    margin-top: 1px;
+    flex-shrink: 0;
 }
 
 .actions {

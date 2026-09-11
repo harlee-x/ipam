@@ -115,6 +115,8 @@ func SetupRoutes(r *gin.Engine, cfg *config.Config) {
 			ipManagement.PUT("/:ip_id/unlock", rp(models.ResourceIPs, models.ActionUnlock), ipHandler.UnlockIP)
 			ipManagement.POST("/:ip_id/scan", rp(models.ResourceIPs, models.ActionScan), ipHandler.ScanSingleIP)
 			ipManagement.PUT("/:ip_id/reclaim", rp(models.ResourceIPs, models.ActionReclaim), ipHandler.ReclaimIP)
+			ipManagement.PUT("/:ip_id/release", rp(models.ResourceIPs, models.ActionReclaim), ipHandler.ReleaseIP)
+			ipManagement.PUT("/:ip_id/status", rp(models.ResourceIPs, models.ActionUpdateStatus), ipHandler.UpdateIPStatus)
 			ipManagement.POST("/:ip_id/allcation", rp(models.ResourceIPs, models.ActionAllocate), ipHandler.AllocateIP)
 
 			// 申请管理

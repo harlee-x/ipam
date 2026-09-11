@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"ipam/config"
 	"ipam/middleware"
+	"ipam/models"
 	"ipam/services"
 	"net/http"
 	"strconv"
@@ -283,6 +284,68 @@ func (h *IPHandler) ReclaimIP(c *gin.Context) {
 	c.Set("audit_details", fmt.Sprintf("Reclaimed IP %d", ipID))
 
 	c.JSON(http.StatusOK, gin.H{"message": "IP reclaimed successfully"})
+}
+
+// ReleaseIP 释放已分配的 IP，并按连通性归位为 used / available
+func (h *IPHandler) ReleaseIP(c *gin.Context) {
+	ipID, err := strconv.ParseUint(c.Param("ip_id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid IP ID"})
+		return
+	}
+
+	_, userExists := middleware.GetCurrentUser(c)
+	_, apiKeyExists := middleware.GetCurrentAPIKey(c)
+	if !userExists && !apiKeyExists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	ip, err := h.ipService.ReleaseIP(uint(ipID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Set("resource_name", ip.IP)
+	c.Set("audit_details", fmt.Sprintf("Released IP %s, status: %s", ip.IP, ip.Status))
+
+	c.JSON(http.StatusOK, ip)
+}
+
+// UpdateIPStatus 直接变更 IP 状态（需要 ip:update_status 权限，默认仅管理员拥有）
+func (h *IPHandler) UpdateIPStatus(c *gin.Context) {
+	ipID, err := strconv.ParseUint(c.Param("ip_id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid IP ID"})
+		return
+	}
+
+	_, userExists := middleware.GetCurrentUser(c)
+	_, apiKeyExists := middleware.GetCurrentAPIKey(c)
+	if !userExists && !apiKeyExists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	var req struct {
+		Status models.IPStatus `json:"status" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "status is required"})
+		return
+	}
+
+	ip, err := h.ipService.UpdateIPStatus(uint(ipID), req.Status)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Set("resource_name", ip.IP)
+	c.Set("audit_details", fmt.Sprintf("Updated IP %s status to %s", ip.IP, ip.Status))
+
+	c.JSON(http.StatusOK, ip)
 }
 
 // AllocateIP allocates an IP address

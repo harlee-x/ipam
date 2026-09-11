@@ -328,7 +328,7 @@ X-Secret-Key: sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 `id`、`cidr`（唯一）、`name`、`description`、`enabled`（默认 false）、`created_at`、`updated_at`
 
 ### ip_addresses
-`id`、`subnet_id`、`ip`、`status`（available/allocated/occupied/manual_locked）、`request_id`、`created_at`、`updated_at`
+`id`、`subnet_id`、`ip`、`status`（available/used/allocated/occupied/manual_locked）、`request_id`、`last_scanned_at`、`created_at`、`updated_at`
 
 ### ip_requests
 `id`、`username`、`ip_address`、`description`、`status`（pending/approved/rejected）、`reviewed_by`、`reviewed_at`、`review_comment`、`created_at`、`updated_at`
@@ -351,10 +351,11 @@ X-Secret-Key: sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ## 状态与角色说明
 
 ### IP 状态
-- `available` - 可分配
-- `allocated` - 已分配给已批准申请
-- `occupied` - 被探测占用但无有效申请
-- `manual_locked` - 管理员手动锁定
+- `available` - 可用，可分配、可锁定、可经扫描变更
+- `used` - 已使用，已被某台设备占用（扫描时可达）但未绑定申请，可再次分配
+- `allocated` - 已分配，绑定到已批准的申请，可被回收或释放
+- `occupied` - 被探测占用但无有效申请（历史/兜底状态）
+- `manual_locked` - 管理员手动锁定，仅可解锁
 
 ### 申请状态
 - `pending` - 等待审批
@@ -403,7 +404,27 @@ ipam/
 
 ## IP 状态机
 
-![IP状态机](ip_status.png)
+IP 状态的合法转换由集中的状态机定义（`models/ip_address.go` 中的 `ipStatusTransitions` 与 `CanTransition`），所有业务操作都会经过该校验，避免出现不一致的状态跳转。
+
+### 转换规则
+
+| 当前状态 | 可转换为 | 触发操作 |
+|----------|----------|----------|
+| `available`（可用） | `allocated` / `manual_locked` / `used` / `occupied` | 分配 / 锁定 / 扫描 |
+| `used`（已使用） | `available` / `allocated` / `occupied` | 扫描 / 分配 |
+| `allocated`（已分配） | `available` / `used` / `manual_locked` / `occupied` | 回收 / 释放 / 锁定 |
+| `manual_locked`（手动锁定） | `available` | 解锁 |
+| `occupied`（已占用） | `available` / `used` | 扫描 / 分配 |
+
+### 关键流转说明
+
+- **分配（allocate）**：仅 `available` / `used` 可转为 `allocated`，其余状态拒绝分配。
+- **锁定 / 解锁（lock / unlock）**：仅 `available` 可锁定；仅 `manual_locked` 可解锁。
+- **回收（reclaim）**：仅 `allocated` 且探测不可达（未 ping 通）时可回收为 `available`。
+- **释放（release）**：释放已分配的 IP，按连通性归位 —— 可达归为 `used`，不可达归为 `available`。
+- **扫描（scan）**：对 `allocated` / `manual_locked` / `occupied` 之外的 IP 做存活探测，可达标记为 `used`，不可达标记为 `available`。
+- **强制变更（update_status）**：管理员通过 `ip:update_status` 权限可直接设置任意合法状态，作为兜底手段仅校验目标状态枚举合法，不强制经过上述转换矩阵。
+
 
 ## 许可证
 

@@ -285,15 +285,15 @@ func (s *IPService) ScanSingleIP(ipID uint) (*models.IPAddress, error) {
 	return &ip, nil
 }
 
-// ManuallyLockIP manually locks an IP
+// ManuallyLockIP manually locks an IP (仅 available 可锁定)
 func (s *IPService) ManuallyLockIP(ipID uint) error {
 	var ip models.IPAddress
 	if err := models.DB.First(&ip, ipID).Error; err != nil {
 		return err
 	}
 
-	if ip.Status != models.IPStatusAvailable {
-		return fmt.Errorf("IP %s is not available (current status: %s), cannot lock", ip.IP, ip.Status)
+	if !models.CanTransition(ip.Status, models.IPStatusManualLocked) {
+		return fmt.Errorf("IP %s 当前状态 %s（%s）不允许锁定", ip.IP, ip.Status, models.StatusText(ip.Status))
 	}
 
 	if err := models.DB.Model(&ip).Update("status", models.IPStatusManualLocked).Error; err != nil {
@@ -303,7 +303,7 @@ func (s *IPService) ManuallyLockIP(ipID uint) error {
 	return nil
 }
 
-// UnlockIP unlocks a manually locked IP
+// UnlockIP unlocks a manually locked IP (仅 manual_locked 可解锁)
 func (s *IPService) UnlockIP(ipID uint) error {
 	var ip models.IPAddress
 	if err := models.DB.First(&ip, ipID).Error; err != nil {
@@ -311,7 +311,7 @@ func (s *IPService) UnlockIP(ipID uint) error {
 	}
 
 	if ip.Status != models.IPStatusManualLocked {
-		return fmt.Errorf("IP %s is not manually locked (current status: %s), cannot unlock", ip.IP, ip.Status)
+		return fmt.Errorf("IP %s 当前状态 %s（%s），并非手动锁定，无法解锁", ip.IP, ip.Status, models.StatusText(ip.Status))
 	}
 
 	if err := models.DB.Model(&ip).Update("status", models.IPStatusAvailable).Error; err != nil {
@@ -321,7 +321,7 @@ func (s *IPService) UnlockIP(ipID uint) error {
 	return nil
 }
 
-// ReclaimIP reclaims an IP address
+// ReclaimIP reclaims an IP address (仅 allocated 且不可达时可回收)
 func (s *IPService) ReclaimIP(ipID uint) error {
 	var ip models.IPAddress
 	if err := models.DB.First(&ip, ipID).Error; err != nil {
@@ -329,7 +329,7 @@ func (s *IPService) ReclaimIP(ipID uint) error {
 	}
 
 	if ip.Status != models.IPStatusAllocated {
-		return fmt.Errorf("IP %s is not allocated (current status: %s), cannot reclaim", ip.IP, ip.Status)
+		return fmt.Errorf("IP %s 当前状态 %s（%s），并非已分配，无法回收", ip.IP, ip.Status, models.StatusText(ip.Status))
 	}
 
 	if utils.PingIP(ip.IP) {
@@ -343,15 +343,66 @@ func (s *IPService) ReclaimIP(ipID uint) error {
 	return nil
 }
 
-// AllocateIP allocates an IP address
+// ReleaseIP 释放一个已分配(allocated)的 IP：解除分配关系后按连通性归位
+// 可连通(ping 通) → used（仍被某台设备占用，不可再分配）
+// 不可连通 → available（可再次分配）
+func (s *IPService) ReleaseIP(ipID uint) (*models.IPAddress, error) {
+	var ip models.IPAddress
+	if err := models.DB.First(&ip, ipID).Error; err != nil {
+		return nil, err
+	}
+
+	if ip.Status != models.IPStatusAllocated {
+		return nil, fmt.Errorf("IP %s 当前状态 %s（%s），并非已分配，无法释放", ip.IP, ip.Status, models.StatusText(ip.Status))
+	}
+
+	now := time.Now()
+	if utils.PingIP(ip.IP) {
+		ip.Status = models.IPStatusUsed
+	} else {
+		ip.Status = models.IPStatusAvailable
+	}
+	ip.LastScannedAt = &now
+
+	if err := models.DB.Save(&ip).Error; err != nil {
+		return nil, err
+	}
+
+	return &ip, nil
+}
+
+// UpdateIPStatus 直接变更 IP 状态（管理用途，仅管理员可调用）
+// 作为强制变更，仅校验目标状态为合法枚举，不强制经过状态机转换矩阵。
+func (s *IPService) UpdateIPStatus(ipID uint, status models.IPStatus) (*models.IPAddress, error) {
+	if !models.IsValidStatus(string(status)) {
+		return nil, fmt.Errorf("invalid IP status: %s", status)
+	}
+
+	var ip models.IPAddress
+	if err := models.DB.First(&ip, ipID).Error; err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	ip.Status = status
+	ip.LastScannedAt = &now
+
+	if err := models.DB.Save(&ip).Error; err != nil {
+		return nil, err
+	}
+
+	return &ip, nil
+}
+
+// AllocateIP allocates an IP address (仅 available / used 可分配)
 func (s *IPService) AllocateIP(ipID uint) error {
 	var ip models.IPAddress
 	if err := models.DB.First(&ip, ipID).Error; err != nil {
 		return err
 	}
 
-	if ip.Status != models.IPStatusAvailable && ip.Status != models.IPStatusUsed {
-		return fmt.Errorf("IP %s is not available or used (current status: %s), cannot allocate", ip.IP, ip.Status)
+	if !models.CanTransition(ip.Status, models.IPStatusAllocated) {
+		return fmt.Errorf("IP %s 当前状态 %s（%s）不允许分配", ip.IP, ip.Status, models.StatusText(ip.Status))
 	}
 
 	if err := models.DB.Model(&ip).Update("status", models.IPStatusAllocated).Error; err != nil {

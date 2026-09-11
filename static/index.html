@@ -21,7 +21,7 @@
             </div>
             
             <nav class="sidebar-nav">
-                <a href="#subnets" class="nav-item active" data-page="subnets">
+                <a href="#subnets" class="nav-item" data-page="subnets">
                     <i class="fas fa-project-diagram"></i>
                     <span>子网管理</span>
                 </a>
@@ -79,7 +79,7 @@
                 </div>
             </header>
             <!-- 子网管理页面 -->
-            <section id="subnets" class="page active">
+            <section id="subnets" class="page">
                 <div class="page-header">
                     <div class="header-left">
                         <h2><i class="fas fa-project-diagram"></i> 子网管理</h2>
@@ -491,6 +491,40 @@
         </div>
     </div>
 
+    <!-- 修改IP状态模态框（仅管理员可用） -->
+    <div id="changeIPStatusModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-exchange-alt"></i> 修改IP状态</h3>
+                <span class="close" onclick="closeModal('changeIPStatusModal')">&times;</span>
+            </div>
+            <form id="changeIPStatusForm">
+                <div class="form-group">
+                    <label><i class="fas fa-server"></i> IP地址</label>
+                    <input type="text" id="changeIPStatusAddress" class="form-control" readonly />
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-tag"></i> 目标状态</label>
+                    <select id="changeIPStatusSelect" class="form-select">
+                        <option value="available">可用 (available)</option>
+                        <option value="used">已使用 (used)</option>
+                        <option value="occupied">已占用 (occupied)</option>
+                        <option value="allocated">已分配 (allocated)</option>
+                        <option value="manual_locked">手动锁定 (manual_locked)</option>
+                    </select>
+                </div>
+                <p class="help-text">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>直接变更状态属于管理操作，会记入审计日志，请谨慎使用。</span>
+                </p>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('changeIPStatusModal')">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="submitIPStatusChange()">保存更改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- 审批模态框 -->
     <div id="reviewModal" class="modal">
         <div class="modal-content">
@@ -749,7 +783,28 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js"></script>
+    <!-- 刷新时按 URL hash 同步激活对应页面，避免先闪现「子网管理」再跳转 -->
+    <script>
+    (function () {
+      try {
+        var hash = window.location.hash || '';
+        var page = hash.length > 1 ? hash.slice(1) : 'subnets';
+        var nav = document.querySelector('.nav-item[data-page="' + page + '"]');
+        if (!nav || getComputedStyle(nav).display === 'none') {
+          page = 'subnets';
+          nav = document.querySelector('.nav-item[data-page="subnets"]');
+        }
+        if (!nav || getComputedStyle(nav).display === 'none') return;
+        document.querySelectorAll('.nav-item').forEach(function (l) { l.classList.remove('active'); });
+        nav.classList.add('active');
+        document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('active'); });
+        var pe = document.getElementById(page);
+        if (pe) pe.classList.add('active');
+      } catch (e) {}
+    })();
+    </script>
+
+    <script src="/static/js/app.js?v=20260911"></script>
 </body>
 </html>
 

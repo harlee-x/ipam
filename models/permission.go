@@ -50,7 +50,8 @@ const (
 	ActionReject   = "reject"
 	ActionLock     = "lock"
 	ActionUnlock   = "unlock"
-	ActionScan     = "scan"
-	ActionReclaim  = "reclaim"
-	ActionAllocate = "allocate"
+	ActionScan        = "scan"
+	ActionReclaim     = "reclaim"
+	ActionAllocate    = "allocate"
+	ActionUpdateStatus = "update_status" // 直接变更 IP 状态，仅管理员
 )

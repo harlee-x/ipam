@@ -233,6 +233,7 @@ func (s *PermissionService) InitDefaultPermissions() error {
 		{"ip:scan", "Scan IPs", models.ResourceIPs, models.ActionScan},
 		{"ip:reclaim", "Reclaim IPs", models.ResourceIPs, models.ActionReclaim},
 		{"ip:allocate", "Allocate IPs", models.ResourceIPs, models.ActionAllocate},
+		{"ip:update_status", "Update IP status", models.ResourceIPs, models.ActionUpdateStatus},
 
 		{"request:read", "View requests", models.ResourceRequests, models.ActionRead},
 		{"request:create", "Create requests", models.ResourceRequests, models.ActionCreate},
@@ -283,7 +284,7 @@ func (s *PermissionService) InitRolePermissions() error {
 			"permission:read",
 			"api_key:read", "api_key:create", "api_key:update", "api_key:delete",
 			"subnet:read", "subnet:create", "subnet:update", "subnet:delete",
-			"ip:read", "ip:lock", "ip:unlock", "ip:scan", "ip:reclaim", "ip:allocate",
+			"ip:read", "ip:lock", "ip:unlock", "ip:scan", "ip:reclaim", "ip:allocate", "ip:update_status",
 			"request:read", "request:create", "request:approve", "request:reject", "request:delete",
 			"audit:read",
 		},

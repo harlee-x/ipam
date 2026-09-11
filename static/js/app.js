@@ -206,35 +206,63 @@ function copyToClipboard(inputId) {
     }
 }
 
-// 页面导航
+// 页面导航（基于 hash 路由，刷新后 URL 自带当前页面）
 document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', function(e) {
         e.preventDefault();
-        const page = this.getAttribute('data-page');
-
-        document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
-        this.classList.add('active');
-
-        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-        document.getElementById(page).classList.add('active');
-
-        if (page === 'subnets') {
-            loadSubnets();
-        } else if (page === 'ips') {
-            loadSubnetsForSelect();
-        } else if (page === 'requests') {
-            loadRequests();
-        } else if (page === 'audit') {
-            loadAuditLogs();
-        } else if (page === 'users') {
-            loadUsers();
-        } else if (page === 'roles') {
-            loadRoles();
-        } else if (page === 'api-keys') {
-            loadAPIKeys();
-        }
+        navigateTo(this.getAttribute('data-page'));
     });
 });
+
+// 根据 hash 切换页面；hash 不变时直接激活，避免不触发 hashchange
+function navigateTo(page) {
+    if (window.location.hash !== '#' + page) {
+        window.location.hash = page;
+    } else {
+        activatePage(page);
+    }
+}
+
+// hash 变化即切换页面
+window.addEventListener('hashchange', function() {
+    const page = (window.location.hash || '').replace(/^#/, '') || 'subnets';
+    activatePage(page);
+});
+
+// 切换并加载指定页面，同时记录上次访问的页面
+function activatePage(page) {
+    const navItem = document.querySelector(`.nav-item[data-page="${page}"]`);
+    if (!navItem || getComputedStyle(navItem).display === 'none') {
+        return; // 当前角色无权限访问该页面
+    }
+
+    document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+    navItem.classList.add('active');
+
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const pageEl = document.getElementById(page);
+    if (pageEl) pageEl.classList.add('active');
+
+    try {
+        localStorage.setItem('ipam_last_page', page);
+    } catch (e) {}
+
+    if (page === 'subnets') {
+        loadSubnets();
+    } else if (page === 'ips') {
+        loadSubnetsForSelect();
+    } else if (page === 'requests') {
+        loadRequests();
+    } else if (page === 'audit') {
+        loadAuditLogs();
+    } else if (page === 'users') {
+        loadUsers();
+    } else if (page === 'roles') {
+        loadRoles();
+    } else if (page === 'api-keys') {
+        loadAPIKeys();
+    }
+}
 
 // 加载子网列表
 async function loadSubnets() {
@@ -463,6 +491,10 @@ function filterIPs() {
                 <button class="btn btn-sm btn-secondary" onclick="scanSingleIP(${ip.id})" title="扫描单个IP">
                     <i class="fas fa-search"></i>
                 </button>
+                ${isAdmin() ? `
+                <button class="btn btn-sm btn-primary" onclick="showChangeIPStatusModal(${ip.id}, '${ip.status}')" title="修改状态（仅管理员）">
+                    <i class="fas fa-exchange-alt"></i>
+                </button>` : ''}
             </td>
         </tr>
     `).join('');
@@ -845,7 +877,9 @@ async function loadPermissionsForRole(roleId) {
             'lock': '锁定',
             'unlock': '解锁',
             'scan': '扫描',
-            'reclaim': '回收'
+            'reclaim': '回收',
+            'allocate': '分配',
+            'update_status': '修改状态'
         };
 
         Object.keys(groupedPermissions).forEach(resource => {
@@ -1633,6 +1667,61 @@ async function reclaimIP(id) {
     }
 }
 
+// 是否管理员（修改IP状态仅管理员可用）
+function isAdmin() {
+    const roles = currentUser && (currentUser.role_names || currentUser.roles || []);
+    return !!roles && roles.includes('role_admin');
+}
+
+// 打开「修改状态」弹窗
+function showChangeIPStatusModal(id, currentStatus) {
+    if (!isAdmin()) {
+        alert('仅管理员可修改 IP 状态');
+        return;
+    }
+    const ip = allIPs.find(item => item.id === id);
+    document.getElementById('changeIPStatusAddress').value = ip ? ip.ip : '';
+    const target = currentStatus || 'available';
+    document.getElementById('changeIPStatusSelect').value = target;
+    document.querySelectorAll('input[name="targetStatus"]').forEach(r => {
+        r.checked = (r.value === target);
+    });
+    document.getElementById('changeIPStatusModal').dataset.ipId = id;
+    showModal('changeIPStatusModal');
+}
+
+// 提交状态修改
+async function submitIPStatusChange() {
+    const id = document.getElementById('changeIPStatusModal').dataset.ipId;
+    const status = document.getElementById('changeIPStatusSelect').value;
+    if (!id || !status) return;
+
+    try {
+        const response = await fetch(`${API_BASE}/ips/${id}/status`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status })
+        });
+
+        if (response.ok) {
+            alert('状态修改成功');
+            closeModal('changeIPStatusModal');
+            loadIPs();
+        } else if (response.status === 403) {
+            alert('无权限：仅管理员可修改 IP 状态');
+        } else {
+            const error = await response.json();
+            alert('状态修改失败: ' + (error.error || '未知错误'));
+        }
+    } catch (error) {
+        console.error('状态修改失败:', error);
+        alert('状态修改失败');
+    }
+}
+
 async function scanSubnet() {
     const subnetId = document.getElementById('subnetSelect').value;
     if (!subnetId) {
@@ -1770,7 +1859,24 @@ function getRequestStatusText(status) {
 // 初始化
 checkAuth().then(isAuthenticated => {
     if (isAuthenticated) {
-        loadSubnets();
-        loadSubnetsForSelect();
+        // 按 URL hash 恢复页面；无 hash 时默认子网管理并补全 hash
+        let page = (window.location.hash || '').replace(/^#/, '') || 'subnets';
+        if (!activateIfAllowed(page)) {
+            page = 'subnets';
+            activateIfAllowed(page);
+        }
+        if (!window.location.hash) {
+            window.location.hash = page;
+        }
     }
 });
+
+// 激活页面；若当前角色无权限访问该页面则返回 false 并回退
+function activateIfAllowed(page) {
+    const nav = document.querySelector('.nav-item[data-page="' + page + '"]');
+    if (nav && getComputedStyle(nav).display !== 'none') {
+        activatePage(page);
+        return true;
+    }
+    return false;
+}
